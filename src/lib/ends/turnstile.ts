@@ -15,13 +15,7 @@ async function turnstile({ domain, proxy, siteKey }: TurnstileData, page: any) {
     if (!siteKey) throw new Error("Missing siteKey parameter");
 
     const timeout = (global as any).timeOut || 60000;
-    let isResolved = false;
-
-    const cl = setTimeout(async () => {
-        if (!isResolved) {
-            throw new Error("Timeout Error");
-        }
-    }, timeout);
+    const deadline = Date.now() + timeout;
 
     try {
         if (proxy?.username && proxy?.password) {
@@ -85,9 +79,14 @@ async function turnstile({ domain, proxy, siteKey }: TurnstileData, page: any) {
             }
         });
 
-        await page.goto(domain, { waitUntil: "domcontentloaded" });
+        await page.goto(domain, {
+            waitUntil: "domcontentloaded",
+            timeout: Math.max(1, deadline - Date.now()),
+        });
 
-        await page.waitForSelector('[name="cf-response"]', { timeout });
+        await page.waitForSelector('[name="cf-response"]', {
+            timeout: Math.max(1, deadline - Date.now()),
+        });
 
         const token = await page.evaluate(() => {
             try {
@@ -97,14 +96,14 @@ async function turnstile({ domain, proxy, siteKey }: TurnstileData, page: any) {
             }
         });
 
-        isResolved = true;
-        clearTimeout(cl);
-
         if (!token || token.length < 10) throw new Error("Failed to get token");
         return token;
 
     } catch (e) {
-        clearTimeout(cl);
+        if (e instanceof Error && e.name === "TimeoutError") {
+            console.error("Turnstile request timed out:", e);
+            throw new Error("Waktu tunggu habis. Coba lagi beberapa saat lagi.");
+        }
         throw e;
     }
 }
