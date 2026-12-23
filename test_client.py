@@ -35,7 +35,11 @@ def main():
     request = Request(
         args.url.rstrip("/") + "/cloudflare",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "cf-bypass-test/1.0",
+        },
         method="POST",
     )
     started = time.monotonic()

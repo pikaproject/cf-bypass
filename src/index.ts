@@ -2,6 +2,8 @@ import express, { Request, Response } from 'express';
 import turnstile from './lib/ends/turnstile';
 import iuam from './lib/ends/iuam';
 import { connect } from "./lib/browser/br";
+import renderHome from './lib/home';
+import { version } from '../package.json';
 
 const app = express();
 const port = process.env.PORT || 8742;
@@ -75,6 +77,12 @@ async function initBrowser() {
 }
 
 initBrowser().then(() => console.log("Browser initialized")).catch(err => console.error("Initial browser launch failed", err));
+
+app.get('/', (_req: Request, res: Response) => {
+    const ready = Boolean(browser?.isConnected());
+    res.set('Cache-Control', 'no-store');
+    res.status(ready ? 200 : 503).type('html').send(renderHome(version, ready));
+});
 
 
 async function getPage() {
