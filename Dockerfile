@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 oven/bun:1
+FROM oven/bun:1
 
 RUN apt-get update && apt-get install -y --fix-missing \
     wget \
@@ -17,4 +17,4 @@ COPY package*.json ./
 RUN bun install
 
 COPY . .
-CMD ["bun start"]
+CMD ["bun", "run", "start"]
