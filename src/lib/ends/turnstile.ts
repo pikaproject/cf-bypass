@@ -1,6 +1,3 @@
-const fs = require('fs');
-const path = require('path');
-
 interface TurnstileData {
     domain: string;
     siteKey: string;
@@ -27,17 +24,26 @@ async function turnstile({ domain, proxy, siteKey }: TurnstileData, page: any) {
 
         const htmlContent = `
         <div class="turnstile"></div>
-        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onloadTurnstileCallback" defer></script>
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onloadTurnstileCallback&render=explicit" defer></script>
         <script>
           window.onloadTurnstileCallback = function () {
             turnstile.render('.turnstile', {
-              sitekey: '${siteKey}',
+              sitekey: ${JSON.stringify(siteKey).replace(/</g, '\\u003c')},
               callback: function (token) {
                 var c = document.createElement('input');
                 c.type = 'hidden';
                 c.name = 'cf-response';
                 c.value = token;
                 document.body.appendChild(c);
+              },
+              'error-callback': function (code) {
+                console.error('Turnstile widget error:', code);
+                var c = document.createElement('input');
+                c.type = 'hidden';
+                c.name = 'cf-error';
+                c.value = String(code);
+                document.body.appendChild(c);
+                return true;
               },
             });
           };
@@ -54,21 +60,6 @@ async function turnstile({ domain, proxy, siteKey }: TurnstileData, page: any) {
                     contentType: "text/html",
                     body: htmlContent,
                 });
-            } else if (reqUrl.includes("challenges.cloudflare.com/reports/v0/post")) {
-                await request.abort();
-            } else if (reqUrl.includes("challenges.cloudflare.com/turnstile/v0/b/88d68f5d5ea3/api.js")) {
-                const localPath = path.join(__dirname, '../js/api.js');
-                try {
-                    const body = fs.readFileSync(localPath);
-                    await request.respond({
-                        status: 200,
-                        contentType: 'application/javascript',
-                        body: body
-                    });
-                } catch (e) {
-                    console.error("Failed to serve local api.js:", e);
-                    await request.continue();
-                }
             } else if (
                 reqUrl.includes("challenges.cloudflare.com") ||
                 reqUrl.includes("/cdn-cgi/challenge-platform/")
@@ -84,18 +75,22 @@ async function turnstile({ domain, proxy, siteKey }: TurnstileData, page: any) {
             timeout: Math.max(1, deadline - Date.now()),
         });
 
-        await page.waitForSelector('[name="cf-response"]', {
+        await page.waitForSelector('[name="cf-response"], [name="cf-error"]', {
             timeout: Math.max(1, deadline - Date.now()),
         });
 
-        const token = await page.evaluate(() => {
-            try {
-                return document.querySelector('[name="cf-response"]')?.getAttribute('value');
-            } catch {
-                return null;
-            }
+        const result = await page.evaluate(() => {
+            return {
+                token: document.querySelector('[name="cf-response"]')?.getAttribute('value'),
+                error: document.querySelector('[name="cf-error"]')?.getAttribute('value'),
+            };
         });
 
+        if (result.error) {
+            console.error("Turnstile widget failed:", result.error);
+            throw new Error("Verifikasi gagal. Coba buka situs tujuan untuk melanjutkan verifikasi.");
+        }
+        const token = result.token;
         if (!token || token.length < 10) throw new Error("Failed to get token");
         return token;
 

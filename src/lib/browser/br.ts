@@ -203,11 +203,6 @@ export async function connect({
 
         const flags = Launcher.defaultFlags();
 
-        const indexDisableFeatures = flags.findIndex((flag) => flag.startsWith('--disable-features'));
-        if (indexDisableFeatures !== -1) {
-            flags[indexDisableFeatures] = `${flags[indexDisableFeatures]},AutomationControlled`;
-        }
-
         const indexComponentUpdateFlag = flags.findIndex((flag) => flag.startsWith('--disable-component-update'));
         if (indexComponentUpdateFlag !== -1) {
             flags.splice(indexComponentUpdateFlag, 1);
@@ -221,6 +216,7 @@ export async function connect({
                 : []),
             "--no-sandbox",
             "--disable-dev-shm-usage",
+            "--disable-blink-features=AutomationControlled",
         ];
     }
     const chrome = await launch({
