@@ -3,45 +3,67 @@ import { createCursor, GhostCursor } from 'ghost-cursor';
 import kill from 'tree-kill';
 
 async function checkTurnstile({ page }: { page: Page }): Promise<boolean> {
-    return new Promise(async (resolve) => {
-        const guard = setTimeout(() => { resolve(false) }, 1000);
+    return new Promise(async (resolve, reject) => {
+        var waitInterval = setTimeout(() => { clearTimeout(waitInterval); resolve(false) }, 5000);
         try {
-            const coords: any[] = await page.evaluate(() => {
-                const results: any[] = [];
+            const elements = await page.$$('[name="cf-turnstile-response"]');
+            if (elements.length <= 0) {
 
-                const inputs = document.querySelectorAll('[name="cf-turnstile-response"]');
-                if (inputs.length > 0) {
-                    for (const el of inputs) {
-                        const parent = el.parentElement;
-                        if (parent) {
-                            const box = parent.getBoundingClientRect();
-                            if (box.width > 0 && box.height > 0) {
-                                results.push({ x: box.x + 30, y: box.y + box.height / 2 });
+                const coordinates = await page.evaluate(() => {
+                    let coordinates: any = [];
+                    document.querySelectorAll('div').forEach(item => {
+                        try {
+                            let itemCoordinates = item.getBoundingClientRect()
+                            let itemCss = window.getComputedStyle(item)
+                            if (itemCss.margin == "0px" && itemCss.padding == "0px" && itemCoordinates.width > 290 && itemCoordinates.width <= 310 && !item.querySelector('*')) {
+                                coordinates.push({ x: itemCoordinates.x, y: item.getBoundingClientRect().y, w: item.getBoundingClientRect().width, h: item.getBoundingClientRect().height })
                             }
-                        }
-                    }
-                    if (results.length > 0) return results;
-                }
+                        } catch (err) { }
+                    });
 
-                for (const item of document.querySelectorAll('div')) {
-                    const rect = item.getBoundingClientRect();
-                    if (rect.width > 290 && rect.width <= 310 && !item.querySelector('*')) {
-                        results.push({ x: rect.x + 30, y: rect.y + rect.height / 2 });
-                    }
-                }
-                return results;
-            });
+                    if (coordinates.length <= 0) {
+                        document.querySelectorAll('div').forEach(item => {
+                            try {
+                                let itemCoordinates = item.getBoundingClientRect()
+                                if (itemCoordinates.width > 290 && itemCoordinates.width <= 310 && !item.querySelector('*')) {
+                                    coordinates.push({ x: itemCoordinates.x, y: item.getBoundingClientRect().y, w: item.getBoundingClientRect().width, h: item.getBoundingClientRect().height })
+                                }
+                            } catch (err) { }
+                        });
 
-            for (const c of coords) {
-                try { await page.mouse.click(c.x, c.y); } catch { }
+                    }
+
+                    return coordinates
+                })
+
+                for (const item of coordinates) {
+                    try {
+                        let x = item.x + 30;
+                        let y = item.y + item.h / 2;
+                        await page.mouse.click(x, y);
+                    } catch (err) { }
+                }
+                return resolve(true)
             }
-            clearTimeout(guard);
-            resolve(coords.length > 0);
-        } catch {
-            clearTimeout(guard);
-            resolve(false);
+
+            for (const element of elements) {
+                try {
+                    const parentElement = await element.evaluateHandle((el: any) => el.parentElement);
+                    const box = await (parentElement as any).boundingBox();
+                    if (box) {
+                        let x = box.x + 30;
+                        let y = box.y + box.height / 2;
+                        await page.mouse.click(x, y);
+                    }
+                } catch (err) { }
+            }
+            clearTimeout(waitInterval)
+            resolve(true)
+        } catch (err) {
+            clearTimeout(waitInterval)
+            resolve(false)
         }
-    });
+    })
 }
 
 interface PageControllerOptions {
@@ -58,57 +80,45 @@ interface PageControllerOptions {
 
 async function pageController({ browser, page, proxy, turnstile, xvfbsession, pid, plugins, killProcess = false, chrome }: PageControllerOptions) {
 
-    let solveStatus = turnstile;
+    let solveStatus = turnstile
 
     page.on('close', () => {
-        solveStatus = false;
+        solveStatus = false
     });
 
+
     browser.on('disconnected', async () => {
-        solveStatus = false;
+        solveStatus = false
         if (killProcess === true) {
-            if (xvfbsession) try { xvfbsession.stopSync() } catch { }
-            if (chrome) try { chrome.kill() } catch { }
-            if (pid) try { kill(pid, 'SIGKILL', () => { }) } catch { }
+            if (xvfbsession) try { xvfbsession.stopSync() } catch (err) { }
+            if (chrome) try { chrome.kill() } catch (err) { console.log(err); }
+            if (pid) try { kill(pid, 'SIGKILL', () => { }) } catch (err) { }
         }
     });
 
     async function turnstileSolver() {
         while (solveStatus) {
             await checkTurnstile({ page }).catch(() => { });
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 1000));
         }
+        return
     }
 
-    turnstileSolver();
+    turnstileSolver()
 
     if (proxy.username && proxy.password) await page.authenticate({ username: proxy.username, password: proxy.password });
 
-    try {
-        const cdp = await page.createCDPSession();
-        await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    } catch { }
-
-    await page.evaluateOnNewDocument(() => {
-        Object.defineProperty(document, 'visibilityState', { get: () => 'visible' });
-        Object.defineProperty(document, 'hidden', { get: () => false });
-        document.addEventListener('visibilitychange', (e) => { e.stopImmediatePropagation(); }, true);
-        window.addEventListener('blur', (e) => { e.stopImmediatePropagation(); }, true);
-        window.addEventListener('focus', (e) => { e.stopImmediatePropagation(); }, true);
-        Object.defineProperty(document, 'hasFocus', { value: () => true });
-    }).catch(() => {});
-
     if (plugins.length > 0) {
         for (const plugin of plugins) {
-            plugin.onPageCreated(page);
+            plugin.onPageCreated(page)
         }
     }
 
     const cursor = createCursor(page);
-    page.realCursor = cursor;
-    page.realClick = cursor.click;
+    page.realCursor = cursor
+    page.realClick = cursor.click
 
-    return page;
+    return page
 }
 
 export interface PageWithCursor extends Page {
@@ -140,32 +150,6 @@ export interface ConnectResult {
     page: PageWithCursor;
 }
 
-const PERF_FLAGS = [
-    "--no-sandbox",
-    "--disable-dev-shm-usage",
-    "--disable-background-networking",
-    "--disable-background-timer-throttling",
-    "--disable-backgrounding-occluded-windows",
-    "--disable-renderer-backgrounding",
-    "--disable-ipc-flooding-protection",
-    "--disable-hang-monitor",
-    "--disable-prompt-on-repost",
-    "--disable-sync",
-    "--disable-translate",
-    "--disable-domain-reliability",
-    "--disable-client-side-phishing-detection",
-    "--metrics-recording-only",
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--disable-extensions",
-    "--disable-default-apps",
-    "--disable-popup-blocking",
-    "--disable-gpu-sandbox",
-    "--disable-breakpad",
-    "--disable-features=IntensiveWakeUpThrottling,OptimizeBackgroundScheduling",
-    "--disable-frame-rate-limit",
-];
-
 export async function connect({
     args = [],
     headless = false,
@@ -180,13 +164,13 @@ export async function connect({
     const { launch, Launcher } = await import("chrome-launcher");
 
     let Xvfb: any;
-    if (process.platform === "linux" && disableXvfb === false) {
-        try {
-            Xvfb = (await import("xvfb")).default;
-        } catch { }
+    try {
+        Xvfb = require("xvfb");
+    } catch {
+
     }
 
-    let puppeteer = (await import("rebrowser-puppeteer-core")).default;
+    let puppeteer = require("rebrowser-puppeteer-core");
 
     let xvfbsession: any = null;
     if (headless == "auto") headless = false;
@@ -231,11 +215,12 @@ export async function connect({
         chromeFlags = [
             ...flags,
             ...args,
-            ...PERF_FLAGS,
             ...(headless !== false ? [`--headless=${headless}`] : []),
             ...(proxy && proxy.host && proxy.port
                 ? [`--proxy-server=${proxy.host}:${proxy.port}`]
                 : []),
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
         ];
     }
     const chrome = await launch({

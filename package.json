@@ -1,8 +1,7 @@
 {
-  "name": "cantarella-solver",
-  "version": "2.0.0",
-  "description": "CANTARELLA Solver — Cloudflare IUAM & Turnstile bypass API",
-  "homepage": "https://cantarellasolver.me",
+  "name": "cf-bypass",
+  "version": "1.0",
+  "description": "get the cf_clearance cookie from any website",
   "scripts": {
     "start": "bun src/index.ts",
     "test": "bun src/tests/test.ts"

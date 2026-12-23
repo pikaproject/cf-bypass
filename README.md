@@ -1,88 +1,113 @@
-# 🚀 CANTARELLA Solver — Cloudflare Bypass API
+# 🚀 ReX-Bypass: The Ultimate Cloudflare & Turnstile Solver
 
-The fastest self-hosted Cloudflare IUAM & Turnstile solver. Built on **Bun** with stealth browser automation.
+![Performance Benchmark](.github/benchmark.png)
+
+### 🎥 Live Demo
+
+<video src=".github/demo.mp4" controls="controls" style="max-width: 100%;">
+  Your browser does not support the video tag.
+</video>
 
 > [!IMPORTANT]
-> **🔑 Need a hosted API key? No setup required →** [**cantarellasolver.me**](https://cantarellasolver.me)
->
-> Skip the self-hosting and get instant access to our managed API with higher limits, zero maintenance, and premium support.
+> **NEED SUPPORT OR CUSTOM FEATURES?**
+> 📩 **Contact & Updates:** [JOIN ReX UPDATES](https://t.me/ReX_update)
+> *We take requests! Message us for custom integrations.*
 
-> [!NOTE]
-> **💰 Interested in buying the full sandbox source code?**
-> DM **[@cantarellasolver](https://t.me/cantarellasolver)** on Telegram for pricing and details.
+## 🔥 Why Is This The Fastest API?
 
----
+Unlike generic solvers (FlareSolverr, Selenium), **ReX-Bypass** is engineered for **speed** and **stealth**.
 
-## 🔥 Why CANTARELLA?
-
-| Feature | CANTARELLA Solver | Generic Solvers |
-| :--- | :--- | :--- |
-| **Runtime** | **Bun** (Zig-based, 3x faster) | Node.js |
-| **Browser** | **Rebrowser-Puppeteer** (undetectable) | Standard Puppeteer |
-| **Stealth** | **Ghost Cursor** (real human mouse) | None / Basic |
-| **Efficiency** | Smart resource blocking | Loads everything |
-| **Display** | Xvfb (headed without GUI) | Full GUI or headless (detected) |
-| **Caching** | In-memory TTL (cached solves ~0.02s) | No caching |
-
-**Average solve time:** 1–3 seconds · **Cached solves:** ~0.02 seconds
+| Feature | ReX-Bypass | Others | Why It Matters |
+| :--- | :--- | :--- | :--- |
+| **Runtime** | **Bun** (Zig-based) | Node.js | **3x Faster** startup & execution times. |
+| **Browser** | **Rebrowser-Puppeteer** | Standard Puppeteer | **Undetectable** by modern bot protection. |
+| **Stealth** | **Ghost Cursor** | None / Basic | Simulates **REAL** human mouse movements. |
+| **Efficiency** | **Smart Blocking** | Loads Everything | Blocks ads/media/fonts to save bandwidth. |
+| **Display** | **Xvfb (Headless)** | Full GUI | Zero overhead, runs efficiently on VPS/Docker. |
+| **Caching** | **In-Memory TTL** | No Caching | Instant results for repeated domains (0.04s). |
 
 ---
 
-## ⚡ Quick Start
+## ⚡ Deployment
 
-### Option 1: Docker (Recommended for VPS)
+### Option 1: Docker (Recommended)
+
+Run it on any VPS in seconds.
 
 ```bash
-docker build -t cantarella-solver .
-docker run -d -p 8742:8742 --name cantarella-solver cantarella-solver
+# Build the image
+docker build -t rex-bypass .
+
+# Run the container (detached, port 3000)
+docker run -d -p 3000:3000 --name rex-bypass rex-bypass
 ```
 
 ### Option 2: Local (Bun)
 
-Requires [Bun](https://bun.sh/) and Chrome/Chromium installed.
+Requires [Bun](https://bun.sh/) installed.
 
 ```bash
+# Install dependencies
 bun install
+
+# Start the server
 bun start
 ```
-
-The server starts on `http://localhost:8742`.
-
-### Environment Variables
-
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `PORT` | `8742` | Server port |
-| `AUTH_TOKEN` | — | Optional API key for authentication |
-| `BROWSER_LIMIT` | `20` | Max concurrent browser pages |
-| `TIMEOUT` | `60000` | Solve timeout in ms |
 
 ---
 
 ## 🛠 API Documentation
 
-### `POST /cloudflare`
+### Endpoint: `/cloudflare`
+**Method:** `POST`
+**Headers:** `Content-Type: application/json`
 
-**Content-Type:** `application/json`
+### Mode 1: Bypass IUAM (Under Attack Mode)
 
-### Mode 1: Turnstile (Captcha Widget)
+Use this for standard Cloudflare "Checking your browser" pages.
 
-Solve the Cloudflare Turnstile checkbox challenge and get the token.
-
-**Request:**
+**Request Body:**
 ```json
 {
-    "mode": "turnstile",
-    "url": "https://example.com",
-    "sitekey": "0x4AAAAAA...",
+    "mode": "iuam",
+    "domain": "https://target-website.com",
     "proxy": {
-        "username": "user",
-        "password": "pass"
-    }
+        "username": "user",  // Optional
+        "password": "pass"   // Optional
+    },
+    "ttl": 60000 // Cache this result for 60 seconds (Default: 30 mins)
 }
 ```
 
-**Response:**
+> **Note:** Use `domain` parameter, NOT `url`.
+
+**Response (Success):**
+```json
+{
+    "code": 200,
+    "cf_clearance": "content-of-cf-clearance-cookie...",
+    "user_agent": "Mozilla/5.0 ...",
+    "cookies": [...], 
+    "elapsed": "0.82s",
+    "cached": false
+}
+```
+
+### Mode 2: Bypass Turnstile (Captcha)
+
+Use this when you see the Cloudflare Turnstile widget.
+
+**Request Body:**
+```json
+{
+    "mode": "turnstile",
+    "domain": "https://target-website.com",
+    "siteKey": "0x4AAAAAA...",
+    "proxy": { ... } // Optional
+}
+```
+
+**Response (Success):**
 ```json
 {
     "code": 200,
@@ -91,99 +116,21 @@ Solve the Cloudflare Turnstile checkbox challenge and get the token.
 }
 ```
 
-### Mode 2: IUAM (Under Attack Mode)
+---
 
-Bypass the "Checking your browser..." page and get the `cf_clearance` cookie.
+## 📸 Performance Preview
 
-**Request:**
-```json
-{
-    "mode": "iuam",
-    "url": "https://example.com",
-    "ttl": 60000,
-    "proxy": {
-        "username": "user",
-        "password": "pass"
-    }
-}
-```
+Check the benchmark image above. We consistently outperform standard tools by **removing bloat** and **optimizing the browser fingerprint**.
 
-**Response:**
-```json
-{
-    "code": 200,
-    "cf_clearance": "content-of-cf-clearance-cookie...",
-    "user_agent": "Mozilla/5.0 ...",
-    "cookies": [],
-    "elapsed": "0.82s",
-    "cached": false
-}
-```
+*   **Average Solves:** ~1-3 seconds
+*   **Cached Solves:** ~0.02 seconds
 
-> **Note:** Both `url` and `domain` are accepted. Both `sitekey` and `siteKey` are accepted.
-
-### Authentication
-
-If `AUTH_TOKEN` is set, include it in your request body:
-
-```json
-{
-    "mode": "turnstile",
-    "url": "https://example.com",
-    "sitekey": "0x4AAAAAA...",
-    "authToken": "your-secret-token"
-}
-```
-
-### Error Responses
-
-| Code | Message |
-| :--- | :--- |
-| `400` | Missing or invalid mode / url / sitekey |
-| `401` | Invalid or missing authToken |
-| `429` | Browser limit reached |
-| `500` | Solve failed or timed out |
+![Status of Test](.github/status_of_test.jpg)
 
 ---
 
-## 🧪 Testing
+> [!TIP]
+> **STAY UPDATED**
+> New bypass methods are pushed regularly.
+> 🔗 **Channel:** [ReX Updates](https://t.me/ReX_update)
 
-```bash
-# Start the server first
-bun start
-
-# In another terminal, run tests
-bun test
-```
-
-Or test with curl:
-
-```bash
-curl -X POST http://localhost:8742/cloudflare \
-  -H "Content-Type: application/json" \
-  -d '{"mode":"turnstile","url":"https://turnstile-test.vercel.app/","sitekey":"0x4AAAAAAAA1WzHSsbGWTH88"}'
-```
-
----
-
-## 🔑 Hosted API — No Setup Needed
-
-Don't want to self-host? Get a ready-to-use API key at **[cantarellasolver.me](https://cantarellasolver.me)** — managed infrastructure, higher concurrency, and premium support included.
-
-[![Get API Key](https://img.shields.io/badge/Get%20API%20Key-cantarellasolver.me-blue?style=for-the-badge)](https://cantarellasolver.me)
-
----
-
-## 💰 Full Sandbox Source Available
-
-Interested in the **complete sandbox source code** with advanced features, custom integrations, and full infrastructure? It's available for purchase.
-
-📩 **DM [@cantarellasolver](https://t.me/cantarellasolver) on Telegram** for pricing and details.
-
----
-
-## 📩 Contact & Support
-
-- 🌐 **Website & API Keys:** [cantarellasolver.me](https://cantarellasolver.me)
-- 💬 **Telegram (DM):** [@cantarellasolver](https://t.me/cantarellasolver)
-- 📢 **Channel:** [CANTARELLASOLVES](https://t.me/cantarellasolves)

@@ -1,3 +1,6 @@
+const fs = require('fs');
+const path = require('path');
+
 interface CloudflareData {
     domain: string;
     proxy?: {
@@ -9,22 +12,17 @@ interface CloudflareData {
 async function cloudflare(data: CloudflareData, page: any): Promise<any> {
 
     return new Promise(async (resolve, reject) => {
-        if (!data.domain) return reject(new Error("Missing domain/url parameter"));
+        if (!data.domain) return reject(new Error("Missing domain parameter"));
 
         const startTime = Date.now();
         let isResolved = false;
         const timeout = (global as any).timeOut || 60000;
 
-        function finish(err: Error | null, result?: any) {
-            if (isResolved) return;
-            isResolved = true;
-            clearTimeout(cl);
-            if (err) reject(err);
-            else resolve(result);
-        }
-
         const cl = setTimeout(() => {
-            finish(new Error("Timeout: IUAM solve exceeded " + (timeout / 1000) + "s"));
+            if (!isResolved) {
+                isResolved = true;
+                reject(new Error("Timeout Error"));
+            }
         }, timeout);
 
         try {
@@ -35,62 +33,78 @@ async function cloudflare(data: CloudflareData, page: any): Promise<any> {
                 });
             }
 
-            // Monitor responses for cf_clearance cookie
-            page.on('response', async (response: any) => {
+            page.removeAllListeners("request");
+            page.removeAllListeners("response");
+            await page.setRequestInterception(true);
+
+            page.on("request", async (req: any) => {
                 try {
-                    const url = response.url();
-                    if (!url.includes('/cdn-cgi/challenge-platform/')) return;
-
-                    const headers = response.headers();
-                    const setCookie = headers['set-cookie'] || '';
-                    const match = setCookie.match(/cf_clearance=([^;]+)/);
-
-                    if (match) {
-                        const cfClearance = match[1];
-                        const reqHeaders = response.request().headers();
-                        const userAgent = reqHeaders['user-agent'] || '';
-                        const cookies = await page.cookies();
-                        const elapsed = ((Date.now() - startTime) / 1000).toFixed(2) + 's';
-
-                        finish(null, {
-                            cf_clearance: cfClearance,
-                            user_agent: userAgent,
-                            cookies,
-                            elapsed,
-                        });
+                    const reqUrl = req.url();
+                    if (reqUrl.includes("challenges.cloudflare.com/turnstile/v0/b/88d68f5d5ea3/api.js")) {
+                        const localPath = path.join(__dirname, '../js/api.js');
+                        try {
+                            const body = fs.readFileSync(localPath);
+                            await req.respond({
+                                status: 200,
+                                contentType: 'application/javascript',
+                                body: body,
+                                headers: {
+                                    'Access-Control-Allow-Origin': '*'
+                                }
+                            });
+                        } catch (e) {
+                            console.error("Failed to serve local api.js:", e);
+                            await req.continue();
+                        }
+                    } else if (
+                        reqUrl === data.domain ||
+                        reqUrl.includes("challenges.cloudflare.com") ||
+                        reqUrl.includes("/cdn-cgi/challenge-platform/")
+                    ) {
+                        await req.continue();
+                    } else {
+                        await req.abort();
                     }
                 } catch (_) { }
             });
 
-            await page.setRequestInterception(true);
-            page.removeAllListeners("request");
-            page.on("request", async (request: any) => {
+            page.on("response", async (res: any) => {
                 try {
-                    const reqUrl = request.url();
-                    const type = request.resourceType();
+                    const url = res.url();
+                    if (url.includes("/cdn-cgi/challenge-platform/")) {
+                        const headers = res.headers();
+                        if (headers["set-cookie"]) {
+                            const match = headers["set-cookie"].match(/cf_clearance=([^;]+)/);
+                            if (match) {
+                                const cf_clearance = match[1];
+                                const userAgent = (await res.request().headers())["user-agent"];
+                                const elapsedTime = (Date.now() - startTime) / 1000;
 
-                    if (type === "image" || type === "stylesheet" || type === "font" || type === "media") {
-                        await request.abort();
-                    } else if (
-                        reqUrl.includes(new URL(data.domain).hostname) ||
-                        reqUrl.includes("challenges.cloudflare.com") ||
-                        reqUrl.includes("/cdn-cgi/challenge-platform/")
-                    ) {
-                        await request.continue();
-                    } else {
-                        await request.abort();
+                                if (!isResolved) {
+                                    isResolved = true;
+                                    clearTimeout(cl);
+
+                                    resolve({
+                                        cf_clearance,
+                                        user_agent: userAgent,
+                                        elapsed: elapsedTime.toFixed(2) + 's',
+                                    });
+                                }
+                            }
+                        }
                     }
                 } catch (_) { }
             });
 
             await page.goto(data.domain, { waitUntil: "domcontentloaded" });
-
-            // Wait for clearance — the response listener will resolve the promise
-            // If it times out, the timeout handler above will reject
-        } catch (e: any) {
-            finish(e);
+        } catch (err) {
+            if (!isResolved) {
+                isResolved = true;
+                clearTimeout(cl);
+                reject(err);
+            }
         }
     });
 }
 
-export default cloudflare;
+export = cloudflare;
