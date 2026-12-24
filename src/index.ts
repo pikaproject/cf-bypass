@@ -2,6 +2,8 @@ import express, { Request, Response } from 'express';
 import turnstile from './lib/ends/turnstile';
 import iuam from './lib/ends/iuam';
 import { connect } from "./lib/browser/br";
+import { createRequestPage, parseProxy } from './lib/browser/proxy';
+import type { ProxyOptions } from './lib/browser/br';
 import renderHome from './lib/home';
 import { version } from '../package.json';
 
@@ -85,7 +87,7 @@ app.get('/', (_req: Request, res: Response) => {
 });
 
 
-async function getPage() {
+async function getPage(proxy?: ProxyOptions) {
     if (!browser || !browser.isConnected()) {
         await initBrowser();
     }
@@ -94,20 +96,7 @@ async function getPage() {
         throw new Error("Browser not available");
     }
 
-    const page = await browser.newPage();
-
-    await page.goto('about:blank');
-    await page.setRequestInterception(true);
-    page.on('request', async (req: any) => {
-        const type = req.resourceType();
-        if (["image", "stylesheet", "font", "media"].includes(type)) {
-            await req.abort();
-        } else {
-            await req.continue();
-        }
-    });
-
-    return page;
+    return createRequestPage(browser, proxy);
 }
 
 app.post('/cloudflare', async (req: Request, res: Response): Promise<any> => {
@@ -118,6 +107,13 @@ app.post('/cloudflare', async (req: Request, res: Response): Promise<any> => {
     }
     if (authToken && data.authToken !== authToken) {
         return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    let proxy: ProxyOptions | undefined;
+    try {
+        proxy = parseProxy(data.proxy);
+    } catch (error: any) {
+        return res.status(400).json({ message: error.message });
     }
 
     if ((global as any).browserLimit <= 0) {
@@ -136,9 +132,10 @@ app.post('/cloudflare', async (req: Request, res: Response): Promise<any> => {
     (global as any).browserLimit--;
     let result: any;
     let page;
+    let context;
 
     try {
-        page = await getPage();
+        ({ page, context } = await getPage(proxy));
 
         switch (data.mode) {
             case "turnstile":
@@ -164,7 +161,9 @@ app.post('/cloudflare', async (req: Request, res: Response): Promise<any> => {
     } catch (err: any) {
         result = { code: 500, message: err.message };
     } finally {
-        if (page) {
+        if (context) {
+            try { await context.close(); } catch { }
+        } else if (page) {
             try { await page.close(); } catch { }
         }
         (global as any).browserLimit++;

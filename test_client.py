@@ -14,6 +14,8 @@ def main():
     parser.add_argument("--url", default="http://localhost:8742", help="Alamat layanan")
     parser.add_argument("--mode", choices=("iuam", "turnstile"), default="iuam")
     parser.add_argument("--site-key", help="Site key untuk mode turnstile")
+    parser.add_argument("--proxy-host", help="Host proxy HTTP")
+    parser.add_argument("--proxy-port", type=int, help="Port proxy HTTP")
     parser.add_argument("--timeout", type=float, default=90, help="Batas waktu dalam detik")
     parser.add_argument("--check", action="store_true", help="Periksa koneksi saja")
     args = parser.parse_args()
@@ -24,6 +26,10 @@ def main():
         parser.error("Masukkan alamat situs atau gunakan --check.")
     if not args.check and args.mode == "turnstile" and not args.site_key:
         parser.error("Tambahkan --site-key untuk mode turnstile.")
+    if bool(args.proxy_host) != (args.proxy_port is not None):
+        parser.error("Isi --proxy-host dan --proxy-port secara lengkap.")
+    if args.proxy_port is not None and not 1 <= args.proxy_port <= 65535:
+        parser.error("Port proxy harus antara 1 dan 65535.")
 
     payload = {} if args.check else {"mode": args.mode, "domain": args.domain}
     if not args.check:
@@ -31,6 +37,14 @@ def main():
             payload["siteKey"] = args.site_key
         if os.environ.get("CF_AUTH_TOKEN"):
             payload["authToken"] = os.environ["CF_AUTH_TOKEN"]
+        if args.proxy_host:
+            payload["proxy"] = {"host": args.proxy_host, "port": args.proxy_port}
+            username = os.environ.get("CF_PROXY_USERNAME")
+            password = os.environ.get("CF_PROXY_PASSWORD")
+            if username is not None or password is not None:
+                if username is None or password is None:
+                    parser.error("Isi CF_PROXY_USERNAME dan CF_PROXY_PASSWORD secara lengkap.")
+                payload["proxy"].update(username=username, password=password)
 
     request = Request(
         args.url.rstrip("/") + "/cloudflare",
