@@ -2,11 +2,11 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-API_URL = "http://cf.pika.web.id/cloudflare"
+API_URL = "http://localhost:8742/cloudflare"
 LINK = "https://vik1ngf1le.online/f/TsFVCsS8Hd"
 SITEKEY = "0x4AAAAAAAgbsMNBuk2d3Qp6"
 PROXY = {
-    "host": "gw.dataimpulse.com",
+    "host": "http://gw.dataimpulse.com",
     "port": 823,
     "username": "0130cc5529be17670344__cr.id",
     "password": "499634a3c5030b21",
