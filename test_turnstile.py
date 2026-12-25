@@ -7,9 +7,9 @@ API_URL = "http://cf.pika.web.id/cloudflare"
 LINK = "https://vik1ngf1le.online/f/TsFVCsS8Hd"
 SITEKEY = "0x4AAAAAAAgbsMNBuk2d3Qp6"
 PROXY = {
-    "host": "pikachu_RYau-country-ID-isp-telekomunikasi_indonesia_pt-ssid-jiMK0Nrwju",
+    "host": "niceproxy.io",
     "port": 17522,
-    "username": "pikachu_RYau-ssid-EOawMni5by",
+    "username": "pikachu_RYau-country-ID-isp-telekomunikasi_indonesia_pt-ssid-jiMK0Nrwju",
     "password": "pika123",
 }
 
