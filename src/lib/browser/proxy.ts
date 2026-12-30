@@ -27,9 +27,9 @@ export function parseProxy(value: unknown): ProxyOptions | undefined {
     };
 }
 
-export async function createRequestPage(browser: Browser, proxy?: ProxyOptions) {
-    const context = proxy
-        ? await browser.createBrowserContext({ proxyServer: `http://${proxy.host}:${proxy.port}` })
+export async function createRequestPage(browser: Browser, proxy?: ProxyOptions, isolated = false) {
+    const context = proxy || isolated
+        ? await browser.createBrowserContext(proxy ? { proxyServer: `http://${proxy.host}:${proxy.port}` } : {})
         : undefined;
     let page: Page | undefined;
 

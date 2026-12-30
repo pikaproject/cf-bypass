@@ -44,7 +44,7 @@ export default function renderHome(version: string, ready: boolean) {
         <section aria-labelledby="usage-title">
             <h2 id="usage-title">Cara pakai</h2>
             <div class="address"><span class="method">POST</span><code>/cloudflare</code></div>
-            <p>Kirim alamat situs dengan mode <code>iuam</code> atau <code>turnstile</code>. Untuk Turnstile, sertakan site key situs tujuan.</p>
+            <p>Kirim alamat situs dengan mode <code>iuam</code>, <code>turnstile</code>, atau <code>exe</code>. Untuk Turnstile, sertakan site key situs tujuan.</p>
             <h3>Uji dengan Python</h3>
             <p>Jalankan dari folder proyek yang berisi <code>test_client.py</code>.</p>
             <pre><code id="python-example">python test_client.py "https://contoh.com" --url "http://localhost:8742" --mode turnstile --site-key "SITE_KEY"</code></pre>

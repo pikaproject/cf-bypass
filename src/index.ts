@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import turnstile from './lib/ends/turnstile';
 import iuam from './lib/ends/iuam';
+import exe from './lib/ends/exe';
 import { connect } from "./lib/browser/br";
 import { createRequestPage, parseProxy } from './lib/browser/proxy';
 import type { ProxyOptions } from './lib/browser/br';
@@ -87,7 +88,7 @@ app.get('/', (_req: Request, res: Response) => {
 });
 
 
-async function getPage(proxy?: ProxyOptions) {
+async function getPage(proxy?: ProxyOptions, isolated = false) {
     if (!browser || !browser.isConnected()) {
         await initBrowser();
     }
@@ -96,7 +97,7 @@ async function getPage(proxy?: ProxyOptions) {
         throw new Error("Browser not available");
     }
 
-    return createRequestPage(browser, proxy);
+    return createRequestPage(browser, proxy, isolated);
 }
 
 app.post('/cloudflare', async (req: Request, res: Response): Promise<any> => {
@@ -135,9 +136,14 @@ app.post('/cloudflare', async (req: Request, res: Response): Promise<any> => {
     let context;
 
     try {
-        ({ page, context } = await getPage(proxy));
+        ({ page, context } = await getPage(proxy, data.mode === 'exe'));
 
         switch (data.mode) {
+            case "exe":
+                result = await exe(data, page)
+                    .catch(err => ({ code: 500, message: err.message }));
+                break;
+
             case "turnstile":
                 result = await turnstile(data as any, page)
                     .then(token => ({ token }))

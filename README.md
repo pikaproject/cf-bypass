@@ -134,3 +134,8 @@ Check the benchmark image above. We consistently outperform standard tools by **
 > New bypass methods are pushed regularly.
 > 🔗 **Channel:** [ReX Updates](https://t.me/ReX_update)
 
+### Mode Exe.io
+
+Kirim `{"mode":"exe","domain":"https://exeygo.com/MegaRealScoreboard2026_part1"}` ke `POST /cloudflare`. Objek `proxy` yang sama dengan mode lain dapat disertakan. Mode ini hanya menerima alias pada domain `exe.io` dan `exeygo.com`, lalu mengembalikan `{"url":"https://hosting.example/file","elapsed":"..."}`.
+
+Browser memakai konteks terpisah, memuat skrip situs, menyelesaikan verifikasi, dan mengikuti hitung mundur. URL hasil hanya diambil dari pengalihan formulir akhir tanpa membuka halaman tujuan. Sesi dan popup ditutup oleh handler setelah selesai atau gagal. Batas waktu mengikuti `timeOut` yang ada. Scraper yang memakai mode ini harus diperbarui setelah layanan browser. Tes: `bun test src/tests/exe.test.ts src/tests/exe_context.test.ts`.
